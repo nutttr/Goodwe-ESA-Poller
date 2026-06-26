@@ -1,0 +1,6 @@
+# Core dependencies (required)
+pymodbus>=3.6
+PyYAML>=6.0
+
+# Optional: only needed if you enable InfluxDB export (influxdb.enabled: true)
+influxdb-client>=1.40

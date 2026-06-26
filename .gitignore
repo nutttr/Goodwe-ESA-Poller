@@ -1,0 +1,18 @@
+# Local configuration — contains live credentials (Influx token, PVOutput API key)
+config.yaml
+
+# Logs
+*.log
+
+# Old versions / scratch (also contains a secret-bearing config)
+archive/
+
+# Not shared (contains a hardcoded IP / scan helper)
+find_sensor.py
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/

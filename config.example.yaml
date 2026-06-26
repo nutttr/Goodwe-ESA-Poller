@@ -1,0 +1,379 @@
+# =========================================================
+# GoodWe Poller — example configuration
+# Copy this file to config.yaml and fill in your own values.
+#   cp config.example.yaml config.yaml   (Linux/macOS)
+#   copy config.example.yaml config.yaml (Windows)
+# config.yaml is git-ignored so your credentials never get committed.
+# =========================================================
+
+inverter:
+  ip: "192.168.1.100"   # IP address of your inverter / Wi-Fi dongle
+  port: 502             # Modbus TCP port (502 is the GoodWe default)
+  poll_interval: 10     # Seconds between reads
+
+# ---------------------------------------------------------
+# InfluxDB export (OPTIONAL)
+# Leave enabled: false if you don't use InfluxDB — the script will skip it
+# entirely and you won't even need the influxdb-client package installed.
+# ---------------------------------------------------------
+influxdb:
+  enabled: false
+  url: "http://localhost:8086"
+  token: "YOUR_INFLUXDB_TOKEN"
+  org: "YOUR_ORG"
+  bucket: "YOUR_BUCKET"
+
+# ---------------------------------------------------------
+# PVOutput export (OPTIONAL)
+# Set enabled: true and add your API key + system ID to upload.
+# Two blocks are supported: one for battery/hybrid data, one for solar-only.
+# Get your API key + system ID from https://pvoutput.org -> Settings.
+# ---------------------------------------------------------
+pvoutput:
+  enabled: false
+  system_id: "YOUR_BATTERY_SYSTEM_ID"
+  api_key: "YOUR_PVOUTPUT_API_KEY"
+
+pvoutput_solar:
+  enabled: false
+  system_id: "YOUR_SOLAR_SYSTEM_ID"
+  api_key: "YOUR_PVOUTPUT_API_KEY"   # Usually the same key works for all your systems
+
+# =========================================================
+# SENSORS / REGISTER MAP
+# Addresses below are for a GoodWe ET/EH-series hybrid inverter (ARM firmware).
+# Yours may differ — verify against your own inverter before trusting a value.
+# is_32bit: true reads two consecutive registers (needed for power/energy totals).
+# signed: true is required for any value that can go negative (battery, export).
+# =========================================================
+sensors:
+  # =========================================================
+  # 1. CORE POWER METRICS (Most Important)
+  # =========================================================
+  - id: "ppv_total"
+    address: 35137
+    enabled: true
+    is_32bit: true
+    signed: true          # CRITICAL for AC-Coupling export
+    scale: -1
+    unit: "W"
+    description: "Total Inverter Power"
+
+  - id: "active_power"
+    address: 35139
+    enabled: true
+    is_32bit: true
+    signed: true          # CRITICAL for AC-Coupling export
+    scale: 1
+    unit: "W"
+    description: "Grid Exchange (+Export / -Import)"
+
+  - id: "p_battery"
+    address: 35138
+    enabled: true
+    is_32bit: true
+    signed: true          # Must be signed to show Charge (+) vs Discharge (-)
+    unit: "W"
+    description: "Battery Power (+ Charge / - Discharge)"
+
+  - id: "house_consumption"
+    address: 0
+    enabled: false  # Calculated in Python, no register
+    unit: "W"
+
+  - id: "load_ptotal"
+    address: 35171
+    enabled: true
+    is_32bit: true
+    signed: true
+    scale: 1
+    unit: "W"
+    description: "Total Load Power"
+
+  - id: "backup_ptotal"
+    address: 35170
+    enabled: true
+    scale: 1
+    signed: false
+    unit: "W"
+    description: "Power on Backup/EPS Output"
+
+  # =========================================================
+  # 2. BATTERY STATUS
+  # =========================================================
+  - id: "battery_soc"
+    address: 37007
+    enabled: true
+    scale: 1
+    unit: "%"
+
+  - id: "battery_power"
+    address: 35182
+    enabled: true
+    is_32bit: true
+    scale: 1
+    signed: true
+    unit: "W"
+    description: "+ Charging / - Discharging"
+
+  - id: "battery_voltage"
+    address: 35180
+    enabled: true
+    scale: 0.1
+    unit: "V"
+
+  - id: "battery_current"
+    address: 35181
+    enabled: true
+    scale: 0.1
+    signed: true
+    unit: "A"
+
+  - id: "battery_temp"
+    address: 37003
+    enabled: true
+    scale: 0.1
+    signed: true
+    unit: "C"
+
+  - id: "battery_soh"
+    address: 37008
+    enabled: true
+    unit: "%"
+    description: "State of Health"
+
+  # =========================================================
+  # 3. PV STRING DETAILS
+  # =========================================================
+  - id: "vpv4"
+    address: 35115
+    enabled: true
+    scale: 0.1
+    unit: "V"
+
+  - id: "ppv4"
+    address: 35117
+    enabled: true
+    scale: 1
+    unit: "W"
+
+  - id: "ipv4"
+    address: 35116
+    enabled: true
+    scale: 0.1
+    unit: "A"
+
+  # PV1/2/3 omitted by default — enable/add to match your string layout.
+
+  # =========================================================
+  # 4. GRID PHASE 1 (Active)
+  # =========================================================
+  - id: "vgrid"
+    address: 35121
+    enabled: true
+    scale: 0.1
+    unit: "V"
+
+  - id: "igrid"
+    address: 35122
+    enabled: true
+    scale: 0.1
+    signed: true
+    unit: "A"
+
+  - id: "fgrid"
+    address: 35123
+    enabled: true
+    scale: 0.01
+    unit: "Hz"
+
+  - id: "pgrid"
+    address: 35125
+    enabled: true
+    scale: 1
+    signed: true
+    unit: "W"
+
+  # =========================================================
+  # 5. SMART METER (Grid Point)
+  # =========================================================
+  - id: "meter_active_power"
+    address: 36025
+    enabled: true
+    is_32bit: true
+    signed: true
+    scale: 1
+    unit: "W"
+    description: "Total Grid Exchange (Billing Point)"
+
+  - id: "meter_active_power1"
+    address: 36019
+    enabled: true
+    scale: 1
+    signed: true
+    unit: "W"
+
+  - id: "meter_power_factor"
+    address: 36013
+    enabled: true
+    scale: 0.01
+
+  # =========================================================
+  # 6. ENERGY TOTALS (Lifetime & Day)
+  # =========================================================
+  - id: "e_day_pv"
+    address: 35193
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+    description: "Solar generated today"
+
+  - id: "e_total_pv"
+    address: 35191
+    enabled: true
+    is_32bit: true        # Prevents rollover at 6553.5 kWh
+    scale: 0.1
+    unit: "kWh"
+
+  - id: "e_day_exp"
+    address: 35199
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+    description: "Energy sold to grid today"
+
+  - id: "e_total_exp"
+    address: 35195
+    enabled: true
+    is_32bit: true
+    scale: 0.1
+    unit: "kWh"
+
+  - id: "e_day_imp"
+    address: 35202
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+    description: "Energy bought from grid today"
+
+  - id: "e_total_imp"
+    address: 35200
+    enabled: true
+    is_32bit: true
+    scale: 0.1
+    unit: "kWh"
+
+  - id: "e_day_load"
+    address: 35205
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+    description: "House consumption today"
+
+  - id: "e_day_bat_charge"
+    address: 35208
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+
+  - id: "e_day_bat_discharge"
+    address: 35211
+    enabled: true
+    scale: 0.1
+    unit: "kWh"
+
+  # =========================================================
+  # 7. INVERTER HEALTH & TEMP
+  # =========================================================
+  - id: "temp_air"
+    address: 35174
+    enabled: true
+    scale: 0.1
+    unit: "C"
+    description: "Internal Air Temp"
+
+  - id: "temp_module"
+    address: 35175
+    enabled: true
+    scale: 0.1
+    unit: "C"
+    description: "IGBT/Module Temp"
+
+  - id: "temp_radiator"
+    address: 35176
+    enabled: true
+    scale: 0.1
+    unit: "C"
+    description: "Heatsink Temp"
+
+  - id: "error_codes"
+    address: 35189
+    enabled: true
+    scale: 1
+    description: "Raw error bitmask"
+
+  # =========================================================
+  # 8. DISABLED / UNUSED PHASES (Keep for reference)
+  # =========================================================
+  - id: "vgrid2"
+    address: 35126
+    enabled: false
+    scale: 0.1
+    unit: "V"
+
+  - id: "vgrid3"
+    address: 35131
+    enabled: false
+    scale: 0.1
+    unit: "V"
+
+  - id: "meter_active_power2"
+    address: 36021
+    enabled: false
+    scale: 1
+    unit: "W"
+
+  - id: "meter_active_power3"
+    address: 36023
+    enabled: false
+    scale: 1
+    unit: "W"
+
+  - id: "backup_v2"
+    address: 35151
+    enabled: false
+    scale: 0.1
+    unit: "V"
+
+  - id: "backup_v3"
+    address: 35157
+    enabled: false
+    scale: 0.1
+    unit: "V"
+
+  # =========================================================
+  # 9. BATTERY ADVANCED (Cells)
+  # =========================================================
+  - id: "battery_max_cell_vol"
+    address: 37022
+    enabled: true
+    scale: 0.001   # Cell voltage often in mV (3316 = 3.316V)
+    unit: "V"
+
+  - id: "battery_min_cell_vol"
+    address: 37023
+    enabled: true
+    scale: 0.001
+    unit: "V"
+
+  - id: "battery_max_cell_temp"
+    address: 37020
+    enabled: true
+    scale: 0.1
+    unit: "C"
+
+  - id: "battery_min_cell_temp"
+    address: 37021
+    enabled: true
+    scale: 0.1
+    unit: "C"
