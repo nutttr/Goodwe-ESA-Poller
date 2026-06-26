@@ -69,12 +69,67 @@ supports:
 | `scale` | Multiplier applied to the raw value (e.g. `0.1`, `-1`) |
 | `enabled` | `false` to skip the sensor |
 
-## Helper script
+## Helper script: `update_registers.py`
 
-- **`update_registers.py`** — ⚠️ **writes** settings to the inverter (export limits,
-  feed-in power, etc.). It reads the inverter IP from `config.yaml`. This
-  *changes live inverter configuration* — use with care and only if you
-  understand the registers involved.
+> ⚠️ **This script *writes* to your inverter and changes its live configuration.**
+> Unlike the poller (which only reads), this modifies control registers such as
+> the maximum grid-export limit and feed-in behaviour. A wrong value can stop
+> your system exporting, trip protection, or violate your grid-connection rules.
+> Only use it if you understand each register, and note the values you change so
+> you can put them back.
+
+### What it does
+
+It's a small interactive command-line tool for reading and changing a few GoodWe
+**control** registers. On startup it:
+
+1. Reads the inverter `ip`/`port` from `config.yaml` (the same file the poller uses).
+2. Connects over Modbus TCP (unit/slave ID `247`).
+3. Prints each known register with its description, type, and allowed range.
+4. Reads and shows the **current value** of each.
+5. Drops into a prompt where you can pick a register and write a new value.
+
+Every write is **range-checked** before it's sent, and after writing the script
+**reads the value back** and tells you whether the change actually stuck.
+
+### Registers it manages
+
+| Address | Name | Type | Range | Purpose |
+|---------|------|------|-------|---------|
+| `47510` | Feed Power Parameter (Max Export Limit) | S16 | −30000 … 30000 W | Maximum power the inverter is allowed to export to the grid |
+| `47120` | Meter Target Power Offset | S16 | −500 … 500 W | Bias the grid set-point (+ = lean toward selling, − = lean toward buying) |
+| `42003` | Feed Power Enable (BTC/ETC) | U16 | 0 … 1 | Enable (1) / disable (0) anti-reverse-current / export limiting |
+| `42004` | Feed Power Allowable On-Grid Power | S32 | −50000 … 50000 W | Max export power used when `42003` is enabled (for larger systems) |
+
+These addresses are for a GoodWe ET/EH-series hybrid inverter (ARM firmware) and
+**may differ on your model** — verify before trusting them.
+
+### How to use it
+
+```bash
+python update_registers.py
+```
+
+Then:
+
+1. Review the **current values** it prints so you have a record of the originals.
+2. At the `Select register:` prompt, type the register's address (e.g. `47510`)
+   to change it, or just press **Enter** to quit without touching anything.
+3. Enter the new integer value when asked. If it's outside the listed range the
+   script rejects it and returns to the menu.
+4. The script writes the value, waits a moment, reads it back, and prints either
+   `SUCCESS: Read-back confirmed …` or a `WARNING` if the inverter didn't accept it.
+5. Repeat for other registers, or press **Enter** to exit.
+
+### Tips & gotchas
+
+- **Write down the original values first.** There's no automatic backup or undo.
+- A `WARNING: Read-back value does not match` usually means the inverter rejected
+  the value (out of its own internal limits, wrong operating mode, or the register
+  is read-only on your firmware) — not necessarily a connection problem.
+- Some registers only take effect in certain inverter operating modes.
+- If a read shows `FAILED TO READ`, check the IP/port in `config.yaml` and that
+  nothing else (e.g. the poller) is hammering the dongle at the same time.
 
 ## Notes / disclaimer
 
